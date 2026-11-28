@@ -1,4 +1,4 @@
-# Lumen Player 0.1
+# Lumen Player 0.2
 
 ## Build without Android Studio (GitHub)
 1. Create a GitHub repository and upload the CONTENTS of this folder (including the hidden .github folder).
@@ -17,4 +17,7 @@ Open this folder, let it sync (use Gradle 8.9, JDK 17), then Run on your phone.
 4. Volume buttons may not behave as usual in bit-perfect mode.
 
 ## Not in this version
-DSD, lyrics, playlists, folder browsing, sleep timer, gapless playback, saved EQ settings.
+DSD, online lyrics search, playlists, folder browsing, gapless playback, saved EQ settings.
+
+## Lyrics
+Open Now Playing > Lyrics > Choose .lrc file.

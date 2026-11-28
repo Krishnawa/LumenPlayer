@@ -10,7 +10,8 @@ import android.os.Looper
 import android.provider.MediaStore
 import androidx.compose.runtime.*
 
-data class Song(val id: Long, val title: String, val artist: String, val durationMs: Long) {
+data class Song(val id: Long, val title: String, val artist: String, val durationMs: Long,
+    val album: String, val track: Int) {
     val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
 }
 
@@ -23,7 +24,10 @@ object Player {
     var bitPerfect by mutableStateOf(true); private set
     var onChange: () -> Unit = {}
 
-    private var queue = listOf<Song>()
+    var queue by mutableStateOf(listOf<Song>()); private set
+    var repeatOne by mutableStateOf(false)
+    var sleepMinutes by mutableStateOf(0); private set
+    private val sleep = Runnable { pause(); sleepMinutes = 0 }
     private var engine: AudioEngine? = null
     private var generation = 0
     private val main = Handler(Looper.getMainLooper())
@@ -40,12 +44,14 @@ object Player {
         app.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
             arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE,
-                MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DURATION),
+                MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DURATION,
+                MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.TRACK),
             "$m IN (?,?,?,?)", arrayOf("audio/flac", "audio/x-wav", "audio/wav", "audio/x-flac"),
             MediaStore.Audio.Media.TITLE
         )?.use { c ->
             while (c.moveToNext()) result += Song(c.getLong(0), c.getString(1) ?: "Unknown",
-                c.getString(2) ?: "Unknown artist", c.getLong(3))
+                c.getString(2) ?: "Unknown artist", c.getLong(3),
+                c.getString(4) ?: "Unknown album", c.getInt(5))
         }
         songs = result
     }
@@ -69,6 +75,7 @@ object Player {
                 main.post {
                     if (mine != generation) return@post
                     if (error != null) { status = error; playing = false; engine = null; onChange() }
+                    else if (repeatOne) start(song, 0, false)
                     else if (queue.indexOf(song) < queue.lastIndex) skip(1)
                     else { playing = false; engine = null; onChange() }
                 }
@@ -100,6 +107,18 @@ object Player {
         // Pause on a mode change: the volume behaviour may differ.
         val song = current ?: return
         if (engine != null) start(song, positionMs, true)
+    }
+
+    /** Shuffles what comes after the current song. */
+    fun shuffle() {
+        val i = queue.indexOf(current)
+        if (i >= 0) queue = queue.take(i + 1) + queue.drop(i + 1).shuffled()
+    }
+
+    fun sleepAfter(minutes: Int) {
+        main.removeCallbacks(sleep)
+        sleepMinutes = minutes
+        if (minutes > 0) main.postDelayed(sleep, minutes * 60_000L)
     }
 
     private fun requestFocus(): Boolean {
